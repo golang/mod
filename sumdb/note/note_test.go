@@ -234,6 +234,11 @@ then you don't know what your problem is.
 		t.Fatalf("Sign with bad pre-filled signature: %v, want malformed note error", err)
 	}
 
+	_, err = Sign(&Note{Text: text, Sigs: []Signature{{Name: "PeterNeumann", Hash: 0xc74f20a3, Base64: "x08go/ZJkuBS9UG/SffcvIAQxVBtiFupLLr8pAcElZInNIuGUgYN1FFYC2pZSNXgKvqfqdngotpRZb6KE6RyyBwJnAN="}}})
+	if err == nil || err.Error() != "malformed note" {
+		t.Fatalf("Sign with non-canonical pre-filled signature: %v, want malformed note error", err)
+	}
+
 	_, err = Sign(&Note{Text: text}, &badSigner{signer})
 	if err == nil || err.Error() != "invalid signer" {
 		t.Fatalf("Sign with bad signer: %v, want invalid signer error", err)
@@ -425,6 +430,9 @@ then you don't know what your problem is.
 		"\xff" + text + "\n" + peterSig,
 		text + "\n" + "— Bad Name x08go/ZJkuBS9UG/SffcvIAQxVBtiFupLLr8pAcElZInNIuGUgYN1FFYC2pZSNXgKvqfqdngotpRZb6KE6RyyBwJnAM=",
 		text + "\n" + peterSig + "Unexpected line.\n",
+		// Non-canonical base64 (non-zero padding bits), verified and unverified.
+		text + "\n" + strings.Replace(peterSig, "nAM=", "nAN=", 1),
+		text + "\n" + peterSig + strings.Replace(enochSig, "+QQ=", "+QR=", 1),
 	}
 	for _, msg := range badMsgs {
 		n, err := Open([]byte(msg), VerifierList(peterVerifier))
