@@ -80,6 +80,10 @@ const (
 	MaxLICENSE = 16 << 20
 )
 
+// maxFilePathDepth is the maximum number of directory levels in a
+// relative file path within a module zip.
+const maxFilePathDepth = 512
+
 // File provides an abstraction for a file in a directory, zip, or anything
 // else that looks like a file.
 type File interface {
@@ -165,6 +169,7 @@ var (
 	// Predefined error messages for invalid files. Not exhaustive.
 	errPathNotClean    = errors.New("file path is not clean")
 	errPathNotRelative = errors.New("file path is not relative")
+	errPathTooDeep     = fmt.Errorf("file path too deep (max depth is %d)", maxFilePathDepth)
 	errGoModCase       = errors.New("go.mod files must have lowercase names")
 	errGoModSize       = fmt.Errorf("go.mod file too large (max size is %d bytes)", MaxGoMod)
 	errLICENSESize     = fmt.Errorf("LICENSE file too large (max size is %d bytes)", MaxLICENSE)
@@ -290,6 +295,10 @@ func checkFiles(files []File) (cf CheckedFiles, validFiles []File, validSizes []
 		if isVendoredPackage(p, vers) {
 			// Skip files in vendored packages.
 			addError(p, true, errVendored)
+			continue
+		}
+		if strings.Count(p, "/") > maxFilePathDepth {
+			addError(p, false, errPathTooDeep)
 			continue
 		}
 		if inSubmodule(p) {
@@ -461,6 +470,10 @@ func checkZip(m module.Version, f *os.File) (*zip.Reader, CheckedFiles, error) {
 		}
 		if path.Clean(name) != name {
 			addError(zf, errPathNotClean)
+			continue
+		}
+		if strings.Count(name, "/") > maxFilePathDepth {
+			addError(zf, errPathTooDeep)
 			continue
 		}
 		if err := module.CheckFilePath(name); err != nil {
@@ -918,7 +931,10 @@ type pathInfo struct {
 }
 
 func (cc collisionChecker) check(p string, isDir bool) error {
-	fold := strToFold(p)
+	return cc.checkFold(p, strToFold(p), isDir)
+}
+
+func (cc collisionChecker) checkFold(p, fold string, isDir bool) error {
 	if other, ok := cc[fold]; ok {
 		if p != other.path {
 			return fmt.Errorf("case-insensitive file name collision: %q and %q", other.path, p)
@@ -929,16 +945,17 @@ func (cc collisionChecker) check(p string, isDir bool) error {
 		if !isDir {
 			return fmt.Errorf("multiple entries for file %q", p)
 		}
-		// It's not an error if check is called with the same directory multiple
-		// times. check is called recursively on parent directories, so check
-		// may be called on the same directory many times.
-	} else {
-		cc[fold] = pathInfo{path: p, isDir: isDir}
+		// Already checked this directory and all its ancestors.
+		return nil
 	}
 
-	if parent := path.Dir(p); parent != "." {
-		return cc.check(parent, true)
+	if i := strings.LastIndexByte(p, '/'); i >= 0 {
+		j := strings.LastIndexByte(fold, '/')
+		if err := cc.checkFold(p[:i], fold[:j], true); err != nil {
+			return err
+		}
 	}
+	cc[fold] = pathInfo{path: p, isDir: isDir}
 	return nil
 }
 

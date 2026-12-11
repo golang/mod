@@ -278,6 +278,38 @@ func TestCheckFiles(t *testing.T) {
 	}
 }
 
+func TestPathDepthLimit(t *testing.T) {
+	tests := []struct {
+		name    string
+		path    string
+		wantErr bool
+	}{
+		{"maxDepth", strings.Repeat("A/", 512) + "x.go", false},
+		{"tooDeep", strings.Repeat("b/", 513) + "x.go", true},
+	}
+
+	for _, tc := range tests {
+		_, err := modzip.CheckFiles([]modzip.File{fakeFile{name: tc.path}})
+		if (err != nil) != tc.wantErr {
+			t.Errorf("CheckFiles(%s): err = %v, wantErr = %v", tc.name, err, tc.wantErr)
+		}
+	}
+
+	m := module.Version{Path: "example.com/m", Version: "v1.0.0"}
+	for _, tc := range tests {
+		zipPath, err := extractTxtarToTempZip(t, &txtar.Archive{
+			Files: []txtar.File{{Name: m.String() + "/" + tc.path}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = modzip.CheckZip(m, zipPath)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("CheckZip(%s): err = %v, wantErr = %v", tc.name, err, tc.wantErr)
+		}
+	}
+}
+
 // TestCheckDir verifies behavior of the CheckDir function. Note that CheckDir
 // relies on CheckFiles and listFilesInDir (called by CreateFromDir), so this
 // test focuses on how multiple errors and omissions are reported, rather than
