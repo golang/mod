@@ -98,6 +98,46 @@ func TestHashZip(t *testing.T) {
 	}
 }
 
+func TestHashZipDirectory(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "dirhash-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z := zip.NewWriter(f)
+	if _, err := z.Create("prefix/"); err != nil {
+		t.Fatal(err)
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := HashZip(f.Name(), Hash1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := htop("h1", h("")+"  prefix/\n")
+	if got != want {
+		t.Errorf("HashZip = %s, want %s", got, want)
+	}
+
+	// An invalid local header must still cause verification to fail.
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[0] = 0
+	if err := os.WriteFile(f.Name(), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := HashZip(f.Name(), Hash1); err == nil {
+		t.Fatal("HashZip accepted an invalid directory header")
+	}
+}
+
 func TestDirFiles(t *testing.T) {
 	t.Run("valid directory with files", func(t *testing.T) {
 		dir := t.TempDir()
