@@ -129,6 +129,15 @@ func HashZip(zipfile string, hash Hash) (string, error) {
 		if f == nil {
 			return nil, fmt.Errorf("file %q not found in zip", name) // should never happen
 		}
+		// Existing module sums include explicit directory entries as empty
+		// files. Preserve that convention without reading from a directory
+		// (go.dev/issue/58165). Still validate the local file header.
+		if strings.HasSuffix(name, "/") && f.UncompressedSize64 == 0 {
+			if _, err := f.DataOffset(); err != nil {
+				return nil, err
+			}
+			return io.NopCloser(strings.NewReader("")), nil
+		}
 		return f.Open()
 	}
 	return hash(files, zipOpen)
