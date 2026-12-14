@@ -11,6 +11,7 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"encoding/base64"
+	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -183,6 +184,18 @@ func TestSignAndOpenMLDSA44(t *testing.T) {
 		t.Errorf("Open succeeded on modified checkpoint hash")
 	}
 
+	// Reject a signature line in non-canonical base64.
+	sigLine := msg[bytes.LastIndex(msg, []byte(" "))+1 : len(msg)-1]
+	nonCanonicalMsg := bytes.Replace(msg, sigLine, []byte(nonCanonical(string(sigLine))), 1)
+	if _, err := Open(nonCanonicalMsg, VerifierList(verifier)); err == nil || err.Error() != "malformed note" {
+		t.Errorf("Open with non-canonical signature encoding: %v, want malformed note error", err)
+	}
+
+	// Reject a verifier key in non-canonical base64.
+	if _, err := NewVerifier(nonCanonical(vkey)); err == nil {
+		t.Errorf("NewVerifier succeeded on non-canonical key encoding")
+	}
+
 	// Reject tampered signature.
 	corrupted := append([]byte(nil), msg...)
 	corrupted[len(corrupted)-10] ^= 0x01
@@ -304,4 +317,16 @@ func TestSignAndOpenHybrid(t *testing.T) {
 	if len(openedMlOnly.UnverifiedSigs) != 1 || openedMlOnly.UnverifiedSigs[0].Name != "Ed25519Server" {
 		t.Fatalf("unexpected unverified signatures: %+v", openedMlOnly.UnverifiedSigs)
 	}
+}
+
+// nonCanonical returns a non-canonical base64 encoding of the same bytes
+// as s, which must be canonical and padded, by setting the lowest of the
+// padding bits in its last data character.
+func nonCanonical(s string) string {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	if !strings.HasSuffix(s, "=") {
+		panic("nonCanonical: no padding in " + s)
+	}
+	i := len(strings.TrimRight(s, "=")) - 1
+	return s[:i] + string(alphabet[strings.IndexByte(alphabet, s[i])+1]) + s[i+1:]
 }

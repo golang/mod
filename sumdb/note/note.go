@@ -73,6 +73,8 @@
 // ASCII control characters (those below U+0020) other than newline.
 //
 // A signature is a base64 encoding of 4+n bytes.
+// The encoding must be canonical, with zero padding bits
+// (RFC 4648, Section 3.5).
 //
 // The first four bytes in the signature are the uint32 key hash
 // stored in big-endian order.
@@ -233,6 +235,11 @@ const (
 	algMLDSA44 = 6
 )
 
+// strictBase64 decodes signatures and verifier keys.
+// c2sp.org/signed-note requires decoders to reject
+// non-canonical encodings (RFC 4648, Section 3.5).
+var strictBase64 = base64.StdEncoding.Strict()
+
 // isValidName reports whether name is valid.
 // It must be non-empty and not have any Unicode spaces or pluses.
 func isValidName(name string) bool {
@@ -244,7 +251,7 @@ func NewVerifier(vkey string) (Verifier, error) {
 	name, vkey, _ := strings.Cut(vkey, "+")
 	hash16, key64, _ := strings.Cut(vkey, "+")
 	hash, err1 := strconv.ParseUint(hash16, 16, 32)
-	key, err2 := base64.StdEncoding.DecodeString(key64)
+	key, err2 := strictBase64.DecodeString(key64)
 	if len(hash16) != 8 || err1 != nil || err2 != nil || !isValidName(name) || len(key) == 0 {
 		return nil, errVerifierID
 	}
@@ -560,7 +567,7 @@ func Open(msg []byte, known Verifiers) (*Note, error) {
 		}
 		line = line[len(sigPrefix):]
 		name, b64, _ := strings.Cut(string(line), " ")
-		sig, err := base64.StdEncoding.DecodeString(b64)
+		sig, err := strictBase64.DecodeString(b64)
 		if err != nil || !isValidName(name) || b64 == "" || len(sig) < 5 {
 			return nil, errMalformedNote
 		}
@@ -663,7 +670,7 @@ func Sign(n *Note, signers ...Signer) ([]byte, error) {
 				continue
 			}
 			// Double-check hash against base64.
-			raw, err := base64.StdEncoding.DecodeString(sig.Base64)
+			raw, err := strictBase64.DecodeString(sig.Base64)
 			if err != nil || len(raw) < 4 || binary.BigEndian.Uint32(raw) != hash {
 				return nil, errMalformedNote
 			}
