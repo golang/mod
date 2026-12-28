@@ -619,8 +619,13 @@ func Open(msg []byte, known Verifiers) (*Note, error) {
 // the existing signature is elided from the output.
 func Sign(n *Note, signers ...Signer) ([]byte, error) {
 	var buf bytes.Buffer
-	if !strings.HasSuffix(n.Text, "\n") {
+	if !strings.HasSuffix(n.Text, "\n") || !utf8.ValidString(n.Text) {
 		return nil, errMalformedNote
+	}
+	for i := 0; i < len(n.Text); i++ {
+		if n.Text[i] < 0x20 && n.Text[i] != '\n' {
+			return nil, errMalformedNote
+		}
 	}
 	buf.WriteString(n.Text)
 

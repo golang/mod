@@ -224,6 +224,13 @@ then you don't know what your problem is.
 		t.Fatalf("Sign with short text: %v, want malformed note error", err)
 	}
 
+	for _, bad := range []string{"a\xff\n", "a\x00\n", "a\rb\n", "a\tb\n", "a\x1f\n"} {
+		_, err = Sign(&Note{Text: bad}, signer)
+		if err == nil || err.Error() != "malformed note" {
+			t.Fatalf("Sign with text %q: %v, want malformed note error", bad, err)
+		}
+	}
+
 	_, err = Sign(&Note{Text: text, Sigs: []Signature{{Name: "a+b", Base64: "ABCD"}}})
 	if err == nil || err.Error() != "malformed note" {
 		t.Fatalf("Sign with bad name: %v, want malformed note error", err)
