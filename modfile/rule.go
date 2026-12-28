@@ -1671,7 +1671,7 @@ func (f *File) AddTool(path string) error {
 
 	f.Tool = append(f.Tool, &Tool{
 		Path:   path,
-		Syntax: f.Syntax.addLine(nil, "tool", path),
+		Syntax: f.Syntax.addLine(nil, "tool", AutoQuote(path)),
 	})
 
 	f.SortBlocks()
@@ -1701,7 +1701,7 @@ func (f *File) AddIgnore(path string) error {
 
 	f.Ignore = append(f.Ignore, &Ignore{
 		Path:   path,
-		Syntax: f.Syntax.addLine(nil, "ignore", path),
+		Syntax: f.Syntax.addLine(nil, "ignore", AutoQuote(path)),
 	})
 
 	f.SortBlocks()
