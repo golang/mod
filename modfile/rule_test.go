@@ -2143,6 +2143,22 @@ var addToolTests = []struct {
 		`module example.com/m
 		tool example.com/tool1`,
 	},
+	{
+		`quoted`,
+		`module example.com/m`,
+		`example.com/tool 1`,
+		`module example.com/m
+		tool "example.com/tool 1"`,
+	},
+	{
+		`duplicates_ignored_quoted`,
+		`module example.com/m
+		tool "example.com/tool 1"
+		`,
+		`example.com/tool 1`,
+		`module example.com/m
+		tool "example.com/tool 1"`,
+	},
 }
 
 var dropToolTests = []struct {
@@ -2208,6 +2224,22 @@ var addIgnoreTests = []struct {
 		`foo/bar`,
 		`module example.com/m
 		ignore foo/bar`,
+	},
+	{
+		`quoted`,
+		`module example.com/m`,
+		`foo/my dir`,
+		`module example.com/m
+		ignore "foo/my dir"`,
+	},
+	{
+		`duplicates_ignored_quoted`,
+		`module example.com/m
+		ignore "foo/my dir"
+		`,
+		`foo/my dir`,
+		`module example.com/m
+		ignore "foo/my dir"`,
 	},
 }
 
